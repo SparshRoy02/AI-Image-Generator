@@ -1,10 +1,5 @@
-# 🎨 ImagineAI - Full-Stack AI Image Generator (SDXL & Pollinations)
+# 🎨 ImagineAI - Full-Stack AI Image Generator
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Node.js](https://img.shields.io/badge/Node.js-v18+-green.svg)](https://nodejs.org/)
-[![React](https://img.shields.io/badge/React-v19-blue.svg)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-v6-purple.svg)](https://vitejs.dev/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Supported-brightgreen.svg)](https://www.mongodb.com/)
 
 **ImagineAI** is a state-of-the-art web application that converts natural text prompts into stunning, high-resolution visual artwork using **Stable Diffusion XL (SDXL 1.0)** and **Pollinations.ai**. It features a modern, responsive user interface built with React + Vite, backed by an Express backend and MongoDB database for persistable artwork galleries.
 
@@ -245,14 +240,10 @@ Open your browser and navigate to `http://localhost:5173`.
 
 ---
 
-## 🏁 Project Conclusion
+## 🏁 Conclusion
 
 The **ImagineAI Image Generator** demonstrates how modern web stacks can integrate generative artificial intelligence into responsive end-user applications. By engineering a dual-engine API pipeline featuring Hugging Face SDXL 1.0 with automatic Pollinations fallback, the project ensures **high reliability, zero downtime, and complete accessibility**.
 
 Storing generated images directly as Base64 strings in MongoDB allows for persistent gallery showcase features without needing complex cloud file storage setups. This codebase serves as an ideal baseline for building creative AI software, design tools, and media generation suites.
 
 ---
-
-## 📜 License
-
-Distributed under the MIT License. See `LICENSE` for more information.
