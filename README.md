@@ -46,6 +46,87 @@ graph TD
 
 ---
 
+## ⚙️ In-Depth Project Execution & Workflow Details
+
+The execution lifecycle of ImagineAI is divided into **four critical runtime phases**: Initialization, Request Pipeline, AI Image Generation & Fallback Execution, and Storage & Presentation.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant React as React Frontend (App.jsx)
+    participant Express as Express Backend (imageRoutes.js)
+    participant HF as Hugging Face Router API
+    participant Poll as Pollinations.ai API
+    participant Mongo as MongoDB Database
+
+    Note over User, Mongo: Phase 1: Application Initialization
+    Express->>Mongo: Connect to Mongo URI
+    React->>Express: GET /api/images (on initial mount)
+    Express->>Mongo: ImageModel.find().sort({ createdAt: -1 })
+    Mongo-->>Express: Return gallery array
+    Express-->>React: Send gallery JSON
+    React->>User: Render Gallery Showcase grid
+
+    Note over User, Mongo: Phase 2: Execution & AI Generation Pipeline
+    User->>React: Enters prompt & clicks "Generate Artwork"
+    React->>React: setGenerating(true) & trigger loader animation
+    React->>Express: POST /api/images/generate { prompt }
+    
+    alt Primary Provider: Hugging Face Together AI (SDXL)
+        Express->>HF: POST /together/v1/images/generations (Bearer HF_TOKEN)
+        HF-->>Express: HTTP 200 + { data: [{ url }] }
+        Express->>HF: Fetch raw image binary from URL
+        HF-->>Express: Binary ArrayBuffer
+    else Primary Fails (401/429/Fetch Error)
+        Express->>Poll: GET /prompt/{encodedPrompt}?width=1024&height=1024...
+        Poll-->>Express: HTTP 200 + Binary Image ArrayBuffer
+    end
+
+    Note over User, Mongo: Phase 3: Binary Conversion & Database Persistence
+    Express->>Express: Buffer.from(arrayBuffer).toString('base64')
+    Express->>Mongo: ImageModel.create({ prompt, imageData })
+    Mongo-->>Express: Saved Document (_id, createdAt)
+
+    Note over User, Mongo: Phase 4: Dynamic State Update & UI Hydration
+    Express-->>React: Send HTTP 200 { success: true, prompt, imageData, _id, createdAt }
+    React->>React: setPreviewImage(imageData)
+    React->>React: setHistory([data, ...prevHistory])
+    React->>React: setGenerating(false)
+    React->>User: Render full-resolution preview & update gallery card
+```
+
+### Detailed Execution Phase Breakdown
+
+#### Phase 1: Application Initialization & Bootstrapping
+1. **Server Initialization (`server.js`)**: Express server initializes middleware (`cors`, `express.json({ limit: '50mb' })`). Payload limits are expanded to 50MB to accept heavy Base64 image payloads without encountering `413 Payload Too Large` errors.
+2. **Database Handshake (`db.js`)**: Mongoose connects asynchronously to MongoDB (`MONGO_URI`). If the database instance is offline or unreachable, connection errors are logged, but execution is **not terminated**, ensuring image generation continues seamlessly.
+3. **Frontend Initial Load (`App.jsx`)**: Upon component mounting, a `useEffect` hook fires `GET /api/images`. Express queries MongoDB via `ImageModel.find().sort({ createdAt: -1 })` and populates the **Gallery Showcase** grid with past artwork.
+
+#### Phase 2: Generation Request & Prompt Processing
+1. **User Action**: The user inputs a textual prompt (e.g. *"A futuristic cyberpunk city at sunset, 8k resolution"*) and submits the form.
+2. **Client State Locking**: `setGenerating(true)` disables input buttons to prevent duplicate execution requests and activates the glowing CSS loading spinner.
+3. **HTTP Transport**: The client makes a `POST` request to `http://localhost:5000/api/images/generate` carrying the JSON payload `{ prompt: prompt.trim() }`.
+
+#### Phase 3: AI Inference & Dual-Engine Fallback Pipeline
+1. **Primary Route Execution (Hugging Face Together AI Router)**:
+   - The backend checks for `process.env.HF_TOKEN`.
+   - Sends a authorization-header payload to `https://router.huggingface.co/together/v1/images/generations` requesting model `stabilityai/stable-diffusion-xl-base-1.0`.
+   - On receiving a URL response, the backend downloads the raw image binary into memory (`arrayBuffer()`).
+2. **Automatic Resilience Execution (Pollinations.ai Fallback)**:
+   - If Hugging Face returns an error status (e.g., `401 Unauthorized`, `429 Rate Limit`, or missing token), execution transfers silently to the catch block.
+   - The backend constructs a request URL to `https://image.pollinations.ai/prompt/<encoded_prompt>` with randomized seed parameters.
+   - Pollinations processes the image and streams the binary ArrayBuffer back to the Express server.
+
+#### Phase 4: Buffer Encoding, Storage & UI Hydration
+1. **Base64 Conversion**: The raw binary image buffer is converted into a base64 Data URI string:
+   `data:image/jpeg;base64,...`
+2. **MongoDB Persistence**: Express executes `ImageModel.create({ prompt, imageData: base64Image })`. If successful, MongoDB returns the generated document ID and timestamp.
+3. **JSON Response & UI Render**: Backend returns HTTP 200 with `{ success: true, prompt, imageData, _id, createdAt, method }`.
+4. **State Reactivity**: React sets `previewImage` to display the artwork immediately and prepends the new item to `history` local state, updating the **Gallery Showcase** instantaneously without requiring a full page refresh.
+
+---
+
 ## 🛠️ Tech Stack & Technologies Used
 
 ### Frontend
